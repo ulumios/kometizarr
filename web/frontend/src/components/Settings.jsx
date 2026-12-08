@@ -256,8 +256,10 @@ const CONNECTION_FIELDS = [
   ['tmdb_api_key', 'TMDB API-Key', ''],
   ['omdb_api_key', 'OMDb API-Key (optional)', ''],
   ['mdblist_api_key', 'MDBList API-Key (optional)', ''],
+  ['jellyfin_url', 'Jellyfin-URL (optional)', 'http://jellyfin:8096'],
+  ['jellyfin_api_key', 'Jellyfin API-Key (optional)', ''],
 ]
-const SECRET_FIELDS = ['plex_token', 'tmdb_api_key', 'omdb_api_key', 'mdblist_api_key']
+const SECRET_FIELDS = ['plex_token', 'tmdb_api_key', 'omdb_api_key', 'mdblist_api_key', 'jellyfin_api_key']
 
 function Connections({ connections, info, onChange }) {
   const [checks, setChecks] = useState(null)
@@ -323,7 +325,7 @@ function Connections({ connections, info, onChange }) {
 
 // Everything the save bar stores; next_run is shown, not saved
 const EDITABLE = ['connections', 'media_overlay', 'cron_normal', 'cron_force', 'imdb_direct',
-  'kometa_conflicts', 'kometa', 'lost_overlay', 'webhook']
+  'kometa_conflicts', 'kometa', 'lost_overlay', 'webhook', 'jellyfin']
 const editable = settings => JSON.stringify(EDITABLE.map(key => settings?.[key] ?? null),
   (key, value) => key === 'next_run' ? undefined : value)
 
@@ -616,6 +618,45 @@ export default function Settings() {
           </select>
         </label>
         <p className="text-xs text-gray-500">{{ adopt: 'Das neue Plex-Poster wird zum Original, dann wird das Overlay neu gerendert.', restore: 'Das gesicherte Original bleibt, das Overlay wird erneut hochgeladen.', report: 'Der Titel wird nur im Ergebnis gemeldet und nicht verändert.' }[settings.lost_overlay || 'adopt']}</p>
+      </section>
+
+      {/* ── Jellyfin ──────────────────────────────────────────────── */}
+      <section className="bg-gray-800 border border-gray-700 rounded-xl p-6 space-y-4">
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h2 className="text-white font-semibold text-base">🪼 Auch in Jellyfin setzen</h2>
+            <p className="text-xs text-gray-400 mt-1">Nach jedem Upload zu Plex bekommt der passende Jellyfin-Titel dasselbe Bild (Zuordnung über IMDb-, TMDB- oder TVDB-ID, Episoden über Staffel und Folge). Beim Wiederherstellen geht auch das Original an Jellyfin. Einmal eingeschaltet, überträgt der nächste Lauf alle vorhandenen Overlays, ohne Plex erneut hochzuladen. URL und API-Key stehen oben unter Verbindungen.</p>
+          </div>
+          <Toggle checked={!!settings.jellyfin?.enabled} onChange={v => setSettings(s => ({ ...s, jellyfin: { ...s.jellyfin, enabled: v } }))} />
+        </div>
+        {settings.jellyfin?.enabled && (
+          <div className="space-y-3">
+            {!settings.connections_info?.jellyfin_url?.source && <p className="text-xs text-amber-300">Jellyfin-URL und API-Key fehlen noch (Verbindungen).</p>}
+            <label className="flex items-center gap-2 text-sm text-gray-300">
+              <input type="checkbox" checked={settings.jellyfin?.episodes ?? true}
+                onChange={e => setSettings(s => ({ ...s, jellyfin: { ...s.jellyfin, episodes: e.target.checked } }))} />
+              Auch Episodenbilder
+            </label>
+            <div>
+              <label className="text-xs text-gray-400 block mb-1.5">Bibliotheken <span className="text-gray-600">(angehakt = wird nach Jellyfin übertragen)</span></label>
+              <div className="flex flex-wrap gap-2">
+                {libraries.filter(lib => ['movie', 'show'].includes(lib.type)).map(lib => {
+                  const excluded = (settings.jellyfin?.excluded_libraries || []).includes(lib.name)
+                  return (
+                    <button key={lib.name} type="button"
+                      onClick={() => setSettings(s => {
+                        const current = s.jellyfin?.excluded_libraries || []
+                        return { ...s, jellyfin: { ...s.jellyfin, excluded_libraries: excluded ? current.filter(name => name !== lib.name) : [...current, lib.name] } }
+                      })}
+                      className={`px-3 py-1 rounded-full text-xs font-medium transition border ${excluded ? 'bg-gray-800 border-gray-600 text-gray-500 line-through' : 'bg-blue-700/60 border-blue-500 text-blue-200'}`}>
+                      {excluded ? '' : '✓ '}{lib.name}
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          </div>
+        )}
       </section>
 
       {/* ── Plex Webhook ──────────────────────────────────────────── */}

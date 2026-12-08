@@ -29,6 +29,8 @@ async def run_restore(request):
         server = config.plex_server()
         library = server.library.section(request.library_name)
         backup_manager = PosterBackupManager(backup_dir=str(config.BACKUP_DIR))
+        from src.services.jellyfin import JellyfinSync
+        jellyfin = JellyfinSync.for_run(request.library_name)
 
         if request.rating_keys:
             all_items = config.selected_items(library, request.rating_keys)
@@ -71,7 +73,14 @@ async def run_restore(request):
                                   reason=RESTORE_REASONS[(True, outcome)])
             if outcome == 'restored':
                 library_index.invalidate_browse_poster(request.library_name, item.ratingKey)
-                overlay.mark_item(request.library_name, item, status='original', reason=None)
+                overlay.mark_item(request.library_name, item, status='original', reason=None,
+                                  jellyfin_hash=None)
+                if jellyfin and jellyfin.applies_to(item):
+                    # Jellyfin gets the same clean poster Plex shows now
+                    original, _ = paths(backup_manager, request.library_name, item)
+                    problem = await asyncio.to_thread(jellyfin.push, item, original)
+                    if problem:
+                        overlay.mark_item(request.library_name, item, status='failed', reason=problem)
                 # a reset to the agent poster also removed Kometa's label
                 library_index.set_flags(request.library_name, item.ratingKey, has_overlay=False,
                                         kometa_label=False if request.reset_to_plex else None)

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import requests
 
-from src.services import config
+from src.services import config, jellyfin
 
 CACHE_SECONDS = 300
 TIMEOUT = 8
@@ -69,7 +69,8 @@ def connection_checks(values):
     return [_check('Plex', lambda: _plex(value('plex_url'), value('plex_token'))),
             _check('TMDB', lambda: _tmdb(value('tmdb_api_key'))),
             _check('OMDb', lambda: _omdb(value('omdb_api_key'))),
-            _check('MDBList', lambda: _mdblist(value('mdblist_api_key')))]
+            _check('MDBList', lambda: _mdblist(value('mdblist_api_key'))),
+            _check('Jellyfin', lambda: jellyfin.check(value('jellyfin_url'), value('jellyfin_api_key')))]
 
 
 def _imdb_dataset(settings):

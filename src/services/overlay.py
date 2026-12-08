@@ -226,6 +226,19 @@ async def run_overlay(request):
                           reset_kometa=request.reset_kometa, auto_reset_kometa=auto_reset_kometa,
                           lost_overlay=settings.get('lost_overlay', 'adopt'))
 
+        # Optional second target; a preview changes nothing anywhere
+        from src.services.jellyfin import JellyfinSync
+        jellyfin = None if request.plan_only else JellyfinSync.for_run(request.library_name, settings)
+
+        async def to_jellyfin(item, image, render_hash):
+            """Send the image to Jellyfin; remember it or mark the item. Returns the problem or None."""
+            problem = await asyncio.to_thread(jellyfin.push, item, image)
+            if problem:
+                mark_item(request.library_name, item, status='failed', reason=problem)
+            else:
+                mark_item(request.library_name, item, jellyfin_hash=render_hash)
+            return problem
+
         if request.use_imdb_cache or (settings.get('imdb_direct') or {}).get('enabled'):
             from src.rating_overlay.imdb_cache import ImdbRatingCache
             imdb_cache = ImdbRatingCache()
@@ -328,6 +341,18 @@ async def run_overlay(request):
                 verdict, reason = plan_render(
                     options, manager.backup_manager.has_overlay(request.library_name, item),
                     row.get('render_hash'), new_hash, bool(plan.steps), plan.force_render)
+                if verdict == 'skip' and jellyfin and jellyfin.applies_to(item) \
+                        and row.get('jellyfin_hash') != new_hash:
+                    # Plex is current, Jellyfin is not (switched on later, or its last upload failed)
+                    _, overlay_file = paths(manager.backup_manager, request.library_name, item)
+                    if overlay_file.is_file():
+                        problem = await to_jellyfin(item, overlay_file, new_hash)
+                        if not problem:
+                            mark_item(request.library_name, item, status='rendered', reason=None)
+                        progress.count('failed' if problem else 'success', item.ratingKey)
+                        record(problem or 'nur Jellyfin aktualisiert')
+                        await publish()
+                        continue
                 if verdict != 'render':
                     skip = ('skipped', reason)
 
@@ -350,6 +375,7 @@ async def run_overlay(request):
 
             # 4. Execute: the decision is made, so the manager renders unconditionally
             result = manager.process_movie(item, force=True, inputs=inputs)
+            jellyfin_problem = None
 
             # Handle three-state return: True=success, None=skip, False=fail
             label_failed = False
@@ -357,10 +383,13 @@ async def run_overlay(request):
                 progress.skipped += 1
             elif result:
                 progress.success += 1
-                original, _ = paths(manager.backup_manager, request.library_name, item)
+                original, overlay_file = paths(manager.backup_manager, request.library_name, item)
+                rendered_hash = manager.render_hash(inputs, original)
                 mark_item(request.library_name, item, status='rendered', reason=None,
-                           rendered_at=time.time(), render_hash=manager.render_hash(inputs, original),
+                           rendered_at=time.time(), render_hash=rendered_hash,
                            **uploaded_identity(item))
+                if jellyfin and jellyfin.applies_to(item):
+                    jellyfin_problem = await to_jellyfin(item, overlay_file, rendered_hash)
                 library_index.invalidate_browse_poster(request.library_name, item.ratingKey)
                 library_index.set_flags(request.library_name, item.ratingKey, has_overlay=True)
                 library_index.cache_backup_artwork(request.library_name, item, manager.backup_manager, True)
@@ -390,6 +419,7 @@ async def run_overlay(request):
                 mark_item(request.library_name, item, status='failed',
                            reason=manager.last_problem or 'Rendern fehlgeschlagen')
             record('Kometa-Tag nicht entfernt' if label_failed else
+                   f'gerendert, {jellyfin_problem}' if result is True and jellyfin_problem else
                    'gerendert' if result is True else
                    (manager.last_problem or ('übersprungen' if result is None else 'fehlgeschlagen')))
 

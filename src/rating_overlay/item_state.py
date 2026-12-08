@@ -10,7 +10,7 @@ from src.rating_overlay.data_paths import data_file
 COLUMNS = ('type', 'title', 'year', 'series', 'season', 'episode', 'backup_id',
            'original_source', 'original_hash', 'render_hash', 'uploaded_thumb',
            'uploaded_poster', 'status', 'kometa_state', 'manual_identity', 'reason',
-           'attempts', 'rendered_at', 'updated_at')
+           'attempts', 'rendered_at', 'updated_at', 'jellyfin_hash')
 
 
 class ItemState:
@@ -29,6 +29,9 @@ class ItemState:
             attempts INTEGER NOT NULL DEFAULT 0, rendered_at REAL, updated_at REAL,
             PRIMARY KEY (library, rating_key))''')
         self.db.execute('CREATE INDEX IF NOT EXISTS item_state_status ON item_state(library, status)')
+        # render_hash of the image last sent to Jellyfin (added later; existing databases get it here)
+        if 'jellyfin_hash' not in {row[1] for row in self.db.execute('PRAGMA table_info(item_state)')}:
+            self.db.execute('ALTER TABLE item_state ADD COLUMN jellyfin_hash TEXT')
         self.db.commit()
 
     def close(self):

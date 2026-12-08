@@ -225,3 +225,10 @@ Abweichungen vom Plan:
   Seiten (gemessen 1,5 GB im Leerlauf). Jetzt: Tonspuren aus einer kurzlebigen Kopie, erledigte
   Titel werden sofort freigegeben, nach jeder Aufgabe, jedem Scan und jeder Vorschau gibt
   `memory.release()` den Speicher zurück (`gc.collect` + `malloc_trim`), `MALLOC_ARENA_MAX=2`.
+- **Jellyfin als zweites Ziel** (optional, `settings.jellyfin`): Nach jedem Plex-Upload bekommt der
+  passende Jellyfin-Titel dasselbe Bild (`POST /Items/{id}/Images/Primary`). Zuordnung über
+  IMDb/TMDB/TVDB, Episoden über Serie + Staffel/Folge; Jellyfin-Listen werden einmal pro Lauf
+  geladen. `item_state.jellyfin_hash` merkt sich den Stand in Jellyfin: Fehler werden beim
+  nächsten Lauf nachgeholt, nach dem Einschalten werden vorhandene Overlays übertragen, beides
+  ohne erneuten Plex-Upload. Restore schickt das Original auch an Jellyfin. Bibliotheken lassen
+  sich ausnehmen, Episoden abschalten. URL/Key unter Verbindungen (`JELLYFIN_URL`, `JELLYFIN_API_KEY`).

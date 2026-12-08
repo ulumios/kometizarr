@@ -121,5 +121,29 @@ class ItemStateTest(unittest.TestCase):
             self.assertFalse(queue.exists())
 
 
+
+class JellyfinColumnTest(unittest.TestCase):
+    def test_existing_database_gets_the_column(self):
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from src.rating_overlay.item_state import ItemState
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / 'state.db'
+            db = sqlite3.connect(path)
+            db.execute('CREATE TABLE item_state (library TEXT NOT NULL, rating_key TEXT NOT NULL, type TEXT, '
+                       'title TEXT, year INTEGER, series TEXT, season INTEGER, episode INTEGER, backup_id TEXT, '
+                       'original_source TEXT, original_hash TEXT, render_hash TEXT, uploaded_thumb TEXT, '
+                       'uploaded_poster TEXT, status TEXT, kometa_state TEXT NOT NULL DEFAULT \'none\', '
+                       'manual_identity TEXT, reason TEXT, attempts INTEGER NOT NULL DEFAULT 0, rendered_at REAL, '
+                       'updated_at REAL, PRIMARY KEY (library, rating_key))')
+            db.execute("INSERT INTO item_state (library, rating_key, render_hash) VALUES ('Filme', '1', 'h')")
+            db.commit()
+            db.close()
+            with ItemState(path) as store:
+                self.assertIsNone(store.get('Filme', '1')['jellyfin_hash'])
+                store.update('Filme', '1', jellyfin_hash='h')
+                self.assertEqual(store.get('Filme', '1')['jellyfin_hash'], 'h')
+
 if __name__ == '__main__':
     unittest.main()

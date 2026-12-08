@@ -15,8 +15,9 @@ OVERLAY_OPTIONS = ('badge_style', 'badge_positions', 'rating_sources', 'media_ov
 
 # Connection settings: entered in the web UI (settings.json) or, as before, environment variables
 CONNECTIONS = {'plex_url': 'PLEX_URL', 'plex_token': 'PLEX_TOKEN', 'tmdb_api_key': 'TMDB_API_KEY',
-               'omdb_api_key': 'OMDB_API_KEY', 'mdblist_api_key': 'MDBLIST_API_KEY'}
-SECRETS = {'plex_token', 'tmdb_api_key', 'omdb_api_key', 'mdblist_api_key'}
+               'omdb_api_key': 'OMDB_API_KEY', 'mdblist_api_key': 'MDBLIST_API_KEY',
+               'jellyfin_url': 'JELLYFIN_URL', 'jellyfin_api_key': 'JELLYFIN_API_KEY'}
+SECRETS = {'plex_token', 'tmdb_api_key', 'omdb_api_key', 'mdblist_api_key', 'jellyfin_api_key'}
 
 
 def credential(name, settings=None):
@@ -175,6 +176,8 @@ def load_settings() -> dict:
         "library_profiles": {},
         "maintenance": {"plex_data_dir": "/plex"},
         "kometa": {"originals_dir": "", "library_map": {}},
+        # Optional: set the same posters in Jellyfin (matched by IMDb/TMDB/TVDB id)
+        "jellyfin": {"enabled": False, "excluded_libraries": [], "episodes": True},
         "media_overlay": {"source": True, "languages": True, "status": False, "label_size_percent": 4,
                            "episode_font_percent": 2.8, "font_percent": 4, "opacity": 180,
                            "source_labels": {"bluray": "BluRay", "prerelease": "PreRelease"},
