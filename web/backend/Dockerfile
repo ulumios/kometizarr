@@ -21,6 +21,8 @@ COPY web/backend /app/backend
 
 # Set Python path to include kometizarr project
 ENV PYTHONPATH=/app/kometizarr
+# Fewer glibc heaps: worker threads otherwise each keep their own arena of freed memory
+ENV MALLOC_ARENA_MAX=2
 
 EXPOSE 8000
 

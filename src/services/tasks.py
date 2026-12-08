@@ -3,6 +3,7 @@
 import asyncio
 import logging
 
+from src.services import memory
 from src.services.progress import progress, publish
 
 logger = logging.getLogger('kometizarr')
@@ -42,6 +43,7 @@ async def run_task(task):
     progress.finish(error)
     await publish(force=True)
     await asyncio.to_thread(with_tasks, 'finish', task['id'], error)
+    memory.release()  # the run's Plex objects are gone; hand their pages back while idle
     return error
 
 

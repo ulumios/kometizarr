@@ -5,7 +5,7 @@ import time
 
 from fastapi import APIRouter, HTTPException, WebSocket, WebSocketDisconnect
 
-from src.services import library_index, overlay, tasks
+from src.services import library_index, memory, overlay, tasks
 from src.services.models import ProcessBatchRequest, ProcessRequest, PreviewRequest
 from src.services.progress import connections, progress
 
@@ -71,7 +71,10 @@ async def get_restore_status():
 
 @router.post("/api/preview")
 async def preview_posters(request: PreviewRequest):
-    return await asyncio.to_thread(overlay.preview_posters, request)
+    try:
+        return await asyncio.to_thread(overlay.preview_posters, request)
+    finally:
+        memory.release()  # the sample is drawn from the whole library listing
 
 
 @router.websocket("/ws/progress")

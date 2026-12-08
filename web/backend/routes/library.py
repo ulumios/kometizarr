@@ -79,6 +79,9 @@ async def browse_poster(library_name: str, rating_key: int):
         image.raise_for_status()
         if not image.headers.get('Content-Type', '').startswith('image/'):
             raise HTTPException(502, 'Plex did not return an image')
+        now = time.monotonic()  # drop expired posters instead of keeping them until evicted
+        for key in [key for key, entry in library_index.browse_image_cache.items() if entry[0] < now]:
+            library_index.browse_image_cache.pop(key, None)
         if len(library_index.browse_image_cache) >= 200:
             library_index.browse_image_cache.pop(next(iter(library_index.browse_image_cache)))
         library_index.browse_image_cache[cache_key] = (time.monotonic() + 180, image.content,

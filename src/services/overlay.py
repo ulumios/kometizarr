@@ -271,6 +271,7 @@ async def run_overlay(request):
 
         # Process each item
         for i, item in enumerate(all_items, 1):
+            all_items[i - 1] = None  # done items need not stay in memory until the run ends
             # Check if stop was requested
             if progress.stop_requested:
                 logger.info(f"Stop requested - stopping processing at item {i}/{progress.total}")

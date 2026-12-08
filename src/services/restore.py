@@ -44,6 +44,7 @@ async def run_restore(request):
         logger.info(f"🔄 Restore started: {request.library_name} ({len(all_items)} items)")
 
         for i, item in enumerate(all_items, 1):
+            all_items[i - 1] = None  # done items need not stay in memory until the run ends
             if progress.stop_requested:
                 logger.info(f"Stop requested - stopping restore at item {i}/{progress.total}")
                 break

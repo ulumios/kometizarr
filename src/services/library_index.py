@@ -196,6 +196,8 @@ async def run_library_index_scan(library_name):
     finally:
         scans[library_name]['is_running'] = False
         scans[library_name]['finished_at'] = time.time()
+        from src.services import memory
+        memory.release()  # a scan lists the whole library
 
 
 def invalidate_browse_poster(library, rating_key):

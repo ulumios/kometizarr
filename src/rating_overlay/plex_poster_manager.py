@@ -216,7 +216,11 @@ class PlexPosterManager:
         Episodes listed for a whole library come without their streams, which would look like
         "no languages". The streams are then loaded once per file (identified by part id, size
         and path) and remembered, so an unchanged file is never fetched again and a replaced
-        file (an upgrade) is read anew."""
+        file (an upgrade) is read anew.
+
+        The streams come from a separate, short-lived copy of the episode: reloading the listed
+        object instead would keep the full metadata of every episode in memory until a library
+        run ends (about 1.5 GB for a large show library)."""
         parts = [part for media in getattr(item, 'media', []) or [] for part in getattr(media, 'parts', []) or []]
         cache = getattr(self.rating_fetcher, 'cache', None)
         key = 'audio:' + '|'.join(f"{getattr(part, 'id', '')}:{getattr(part, 'size', '')}:{getattr(part, 'file', '')}"
@@ -226,7 +230,7 @@ class PlexPosterManager:
             if cached is not None:
                 return [tuple(entry) for entry in cached]
             try:
-                item.reload()
+                item = self.server.fetchItem(int(item.ratingKey))
             except Exception:
                 logger.warning('Could not load audio streams of %s', getattr(item, 'title', item))
                 return []

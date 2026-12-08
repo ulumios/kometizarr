@@ -220,3 +220,8 @@ Abweichungen vom Plan:
   Original nicht sicherbar). Kometa-Konflikte und „unverändert“ zählen nicht. Ein erfolgreicher
   Lauf entfernt die Markierung. Die Bibliotheksansicht filtert mit „Nur Fehler“ (Serie → Staffel →
   Episode) und zeigt den Grund am Titel.
+- **Speicher im Leerlauf**: Bibliotheksläufe hielten alle Plex-Objekte bis zum Ende, Episoden
+  durch das Nachladen der Tonspuren sogar mit voller Metadaten; danach behielt glibc die freien
+  Seiten (gemessen 1,5 GB im Leerlauf). Jetzt: Tonspuren aus einer kurzlebigen Kopie, erledigte
+  Titel werden sofort freigegeben, nach jeder Aufgabe, jedem Scan und jeder Vorschau gibt
+  `memory.release()` den Speicher zurück (`gc.collect` + `malloc_trim`), `MALLOC_ARENA_MAX=2`.
